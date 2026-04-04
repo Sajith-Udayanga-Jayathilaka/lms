@@ -1,0 +1,164 @@
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Lora:ital,wght@0,400;0,500;1,400&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,400&display=swap');
+@import "tailwindcss";
+
+/* ════════════════════════════════════════════════════════════
+   ATHENAEUM — Library System Theme
+   All tokens live under --lib-*
+   Dark mode: add/remove .dark on <html>
+   ════════════════════════════════════════════════════════════ */
+
+:root {
+  color-scheme: light;
+
+  --lib-bg:              #f5f0e8;
+  --lib-bg-soft:         #faf7f2;
+  --lib-bg-warm:         #ede7d9;
+  --lib-surface:         rgba(250, 246, 238, 0.96);
+  --lib-surface-raised:  #fffdf8;
+  --lib-surface-inset:   #ede7d9;
+
+  --lib-ink:             #1c1309;
+  --lib-ink-mid:         #3d2b1a;
+  --lib-ink-muted:       #7a6652;
+  --lib-ink-faint:       #b5a491;
+
+  --lib-accent:          #2d5a3d;
+  --lib-accent-warm:     #3d7a50;
+  --lib-accent-soft:     rgba(45, 90, 61, 0.12);
+  --lib-accent-subtle:   rgba(45, 90, 61, 0.06);
+
+  --lib-gold:            #b08030;
+  --lib-gold-light:      #d4a842;
+  --lib-gold-faint:      rgba(176, 128, 48, 0.18);
+
+  --lib-border:          rgba(122, 102, 82, 0.22);
+  --lib-border-strong:   rgba(122, 102, 82, 0.42);
+  --lib-rule:            rgba(176, 128, 48, 0.30);
+
+  --lib-shadow-sm:       0 2px 8px rgba(28, 19, 9, 0.08);
+  --lib-shadow:          0 6px 24px rgba(28, 19, 9, 0.12), 0 1px 4px rgba(28, 19, 9, 0.06);
+  --lib-shadow-lg:       0 16px 48px rgba(28, 19, 9, 0.16), 0 4px 12px rgba(28, 19, 9, 0.08);
+  --lib-shadow-book:     4px 4px 0 rgba(28, 19, 9, 0.08), 6px 6px 0 rgba(28, 19, 9, 0.04);
+
+  --lib-font-display:    'Playfair Display', Georgia, serif;
+  --lib-font-body:       'Lora', 'Palatino Linotype', serif;
+  --lib-font-ui:         'Crimson Pro', Garamond, serif;
+}
+
+/* ─── Dark mode ──────────────────────────────────────────── */
+/* useTheme should toggle .dark on <html>                      */
+html.dark {
+  color-scheme: dark;
+
+  --lib-bg:              #0e0b07;
+  --lib-bg-soft:         #140f09;
+  --lib-bg-warm:         #1a1209;
+  --lib-surface:         rgba(24, 17, 10, 0.92);
+  --lib-surface-raised:  #1f1610;
+  --lib-surface-inset:   #120d08;
+
+  --lib-ink:             #e8dcc8;
+  --lib-ink-mid:         #c8b89a;
+  --lib-ink-muted:       #8a7660;
+  --lib-ink-faint:       #4a3e32;
+
+  --lib-accent:          #5a9e70;
+  --lib-accent-warm:     #72bc8a;
+  --lib-accent-soft:     rgba(90, 158, 112, 0.16);
+  --lib-accent-subtle:   rgba(90, 158, 112, 0.06);
+
+  --lib-gold:            #c8942e;
+  --lib-gold-light:      #e0b050;
+  --lib-gold-faint:      rgba(200, 148, 46, 0.14);
+
+  --lib-border:          rgba(100, 80, 56, 0.28);
+  --lib-border-strong:   rgba(120, 96, 68, 0.50);
+  --lib-rule:            rgba(200, 148, 46, 0.22);
+
+  --lib-shadow-sm:       0 2px 8px rgba(0, 0, 0, 0.32);
+  --lib-shadow:          0 6px 24px rgba(0, 0, 0, 0.40), 0 1px 4px rgba(0, 0, 0, 0.20);
+  --lib-shadow-lg:       0 16px 64px rgba(0, 0, 0, 0.56), 0 4px 16px rgba(0, 0, 0, 0.28);
+  --lib-shadow-book:     4px 4px 0 rgba(0, 0, 0, 0.32), 6px 6px 0 rgba(0, 0, 0, 0.18);
+}
+
+/* ════════════════════════════════════════════════════════════
+   BASE
+   ════════════════════════════════════════════════════════════ */
+
+html {
+  min-height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--lib-font-body);
+  font-size: 16px;
+  line-height: 1.7;
+  color: var(--lib-ink);
+  background-color: var(--lib-bg);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='0.025'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 80% 50% at 20% 0%, rgba(176, 128, 48, 0.07), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(45, 90, 61, 0.05), transparent 50%),
+    linear-gradient(160deg, var(--lib-bg-soft) 0%, var(--lib-bg) 50%, var(--lib-bg-warm) 100%);
+  background-attachment: fixed;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+::selection {
+  background: var(--lib-gold-faint);
+  color: var(--lib-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--lib-gold);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar       { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--lib-bg-warm); }
+::-webkit-scrollbar-thumb {
+  background: var(--lib-ink-faint);
+  border-radius: 0;
+  border: 2px solid var(--lib-bg-warm);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--lib-ink-muted); }
+
+/* ─── Inputs ─────────────────────────────────────────────── */
+input,
+textarea,
+select {
+  color: var(--lib-ink);
+  background-color: var(--lib-surface-raised);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--lib-ink-faint);
+  font-style: italic;
+}
+
+/* Autofill — single rule covers both light and dark          */
+/* because the variables themselves change with html.dark      */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--lib-ink);
+  box-shadow: 0 0 0 1000px var(--lib-surface-raised) inset, var(--lib-shadow-sm);
+  caret-color: var(--lib-ink);
+}
