@@ -37,6 +37,9 @@ class DatabaseSeeder extends Seeder
             ['name' => 'students.create', 'label' => 'Create students'],
             ['name' => 'students.update', 'label' => 'Update students'],
             ['name' => 'students.archive', 'label' => 'Archive students'],
+            ['name' => 'issues.view', 'label' => 'View book issues'],
+            ['name' => 'issues.create', 'label' => 'Create book issues'],
+            ['name' => 'issues.return', 'label' => 'Return issued books'],
             ['name' => 'users.manage', 'label' => 'Manage user roles'],
             ['name' => 'roles.manage', 'label' => 'Manage role permissions'],
         ];
@@ -57,10 +60,14 @@ class DatabaseSeeder extends Seeder
             $permissionIdsByName['students.create'],
             $permissionIdsByName['students.update'],
             $permissionIdsByName['students.archive'],
+            $permissionIdsByName['issues.view'],
+            $permissionIdsByName['issues.create'],
+            $permissionIdsByName['issues.return'],
         ];
         $staffPermissions = [
             $permissionIdsByName['books.view'],
             $permissionIdsByName['students.view'],
+            $permissionIdsByName['issues.view'],
         ];
 
         Role::query()->where('name', 'admin')->first()?->permissions()->sync($adminPermissions);

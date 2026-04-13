@@ -1,20 +1,148 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { getDashboardMetrics, subscribeDashboardStream } from '../../api/dashboard'
 import { useAuthStore } from '../../stores/authStore'
+import type { DashboardMetrics } from '../../types/dashboard'
 
 const authStore = useAuthStore()
 const name = computed(() => authStore.user?.name ?? 'Librarian')
+const loading = ref(false)
+const manualRefreshing = ref(false)
+const error = ref('')
+const metrics = ref<DashboardMetrics | null>(null)
+const isRealtimeActive = ref(true)
+const lastUpdatedAt = ref<Date | null>(null)
+let stopStream: (() => void) | null = null
 
-const stats = [
-  { label: 'Volumes Catalogued', value: '12,480', note: 'Total holdings',    icon: '▣' },
-  { label: 'Active Patrons',     value: '1,932',  note: 'Registered members', icon: '◉' },
-  { label: 'Books on Loan',      value: '486',    note: 'Circulating now',    icon: '◈' },
-  { label: 'Overdue Returns',    value: '37',     note: 'Require follow-up',  icon: '◇', overdue: true }
-]
+const formatCount = (value: number) => value.toLocaleString()
+
+const totalVolumes = computed(() => metrics.value?.stats.totalVolumes ?? 0)
+const activePatrons = computed(() => metrics.value?.stats.activePatrons ?? 0)
+const booksOnLoan = computed(() => metrics.value?.stats.booksOnLoan ?? 0)
+const overdueReturns = computed(() => metrics.value?.stats.overdueReturns ?? 0)
+
+const stats = computed(() => [
+  { label: 'Volumes Catalogued', value: formatCount(totalVolumes.value), note: 'Total holdings', icon: '▣' },
+  { label: 'Active Patrons', value: formatCount(activePatrons.value), note: 'Registered members', icon: '◉' },
+  { label: 'Books on Loan', value: formatCount(booksOnLoan.value), note: 'Circulating now', icon: '◈' },
+  { label: 'Overdue Returns', value: formatCount(overdueReturns.value), note: 'Require follow-up', icon: '◇', overdue: true },
+])
+
+const recentCirculation = computed(() =>
+  (metrics.value?.recentCirculation ?? []).map((row) => ({
+    ...row,
+    dueDate: row.dueDate ? new Date(row.dueDate).toLocaleDateString() : '—',
+  }))
+)
+
+const collectionSnapshot = computed(() =>
+  (metrics.value?.collectionSnapshot ?? []).map((snap) => ({
+    ...snap,
+    count: formatCount(snap.count),
+  }))
+)
+
+const canLoadDashboardData = () =>
+  authStore.hasAnyPermission(['books.view', 'students.view', 'issues.view'])
+
+const loadDashboard = async () => {
+  if (!canLoadDashboardData()) {
+    return true
+  }
+
+  loading.value = true
+  error.value = ''
+
+  try {
+    metrics.value = await getDashboardMetrics()
+    lastUpdatedAt.value = new Date()
+    isRealtimeActive.value = true
+    return true
+  } catch {
+    error.value = 'Unable to load dashboard data right now.'
+    isRealtimeActive.value = false
+    return false
+  } finally {
+    loading.value = false
+  }
+}
+
+const startRealtimeStream = () => {
+  if (stopStream) {
+    stopStream()
+  }
+
+  if (!canLoadDashboardData()) {
+    return
+  }
+
+  stopStream = subscribeDashboardStream({
+    onOpen: () => {
+      isRealtimeActive.value = true
+    },
+    onData: (payload) => {
+      metrics.value = payload
+      lastUpdatedAt.value = new Date()
+      isRealtimeActive.value = true
+      error.value = ''
+    },
+    onError: () => {
+      isRealtimeActive.value = false
+    },
+  })
+}
+
+const refreshNow = async () => {
+  if (manualRefreshing.value) {
+    return
+  }
+
+  manualRefreshing.value = true
+  const ok = await loadDashboard()
+
+  if (ok) {
+    isRealtimeActive.value = true
+    startRealtimeStream()
+  }
+
+  manualRefreshing.value = false
+}
+
+const lastUpdatedLabel = computed(() => {
+  if (!lastUpdatedAt.value) {
+    return 'Not synced yet'
+  }
+
+  return lastUpdatedAt.value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+})
+
+onMounted(async () => {
+  await loadDashboard()
+  startRealtimeStream()
+})
+
+onBeforeUnmount(() => {
+  if (stopStream) {
+    stopStream()
+  }
+})
 </script>
 
 <template>
   <section class="space-y-8 p-6 font-[var(--lib-font-body)] sm:p-8 lg:p-10">
+    <p
+      v-if="error"
+      class="px-4 py-3 text-sm"
+      style="
+        font-family: var(--lib-font-ui);
+        border-radius: 2px;
+        border: 1px solid rgba(192,57,43,0.28);
+        background: rgba(192,57,43,0.06);
+        color: #c0392b;
+      "
+    >
+      ✗ {{ error }}
+    </p>
 
     <!-- ─── Welcome banner ─────────────────────────────── -->
     <div class="relative overflow-hidden rounded-sm border border-[var(--lib-border)] bg-[var(--lib-surface-raised)] p-6 shadow-[var(--lib-shadow)] lg:p-8">
@@ -46,8 +174,27 @@ const stats = [
           <div class="rounded-sm border border-[var(--lib-border-strong)] bg-[var(--lib-surface-inset)] px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--lib-ink-muted)] font-[var(--lib-font-ui)]">
             ◦ Library Team
           </div>
-          <div class="rounded-sm border border-[rgba(45,90,61,0.22)] bg-[var(--lib-accent-soft)] px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--lib-accent-warm)] font-[var(--lib-font-ui)]">
-            ● Live
+          <div
+            class="rounded-sm px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] font-[var(--lib-font-ui)]"
+            :class="isRealtimeActive
+              ? 'border border-[rgba(45,90,61,0.22)] bg-[var(--lib-accent-soft)] text-[var(--lib-accent-warm)]'
+              : 'border border-[rgba(176,128,48,0.28)] bg-[var(--lib-gold-faint)] text-[var(--lib-gold)]'"
+          >
+            {{ isRealtimeActive ? '● Live' : '◌ Live Sync Paused' }}
+          </div>
+          <div class="rounded-sm border border-[var(--lib-border-strong)] bg-[var(--lib-surface-inset)] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--lib-ink-muted)] font-[var(--lib-font-ui)]">
+            Updated {{ lastUpdatedLabel }}
+          </div>
+          <button
+            type="button"
+            class="rounded-sm border border-[var(--lib-border-strong)] bg-transparent px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] text-[var(--lib-ink-muted)] transition hover:bg-[var(--lib-surface-inset)] font-[var(--lib-font-ui)]"
+            :disabled="manualRefreshing"
+            @click="refreshNow"
+          >
+            {{ manualRefreshing ? 'Refreshing...' : 'Refresh (Fallback)' }}
+          </button>
+          <div class="rounded-sm border border-[var(--lib-border-strong)] bg-[var(--lib-surface-inset)] px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--lib-ink-faint)] font-[var(--lib-font-ui)]">
+            Stream Sync
           </div>
         </div>
       </div>
@@ -83,7 +230,7 @@ const stats = [
           {{ card.label }}
         </p>
         <p class="mt-1.5 text-3xl tracking-[-0.02em] lg:text-4xl font-[var(--lib-font-display)] font-bold" :class="card.overdue ? 'text-[var(--lib-gold)]' : 'text-[var(--lib-ink)]'">
-          {{ card.value }}
+          {{ loading ? '...' : card.value }}
         </p>
         <p class="mt-1 text-xs italic text-[var(--lib-ink-faint)] font-[var(--lib-font-ui)]">
           {{ card.note }}
@@ -100,12 +247,13 @@ const stats = [
           Recent Circulation
         </p>
         <div class="mt-4 space-y-0 border-t border-[var(--lib-rule)]">
-          <div v-for="row in [
-            { title: 'The Name of the Rose', patron: 'E. Marsh', date: 'Apr 18', status: 'on loan' },
-            { title: 'The Shadow of the Wind', patron: 'R. Hadley', date: 'Apr 12', status: 'overdue' },
-            { title: 'Library at Night', patron: 'S. Vance', date: 'Apr 21', status: 'on loan' },
-            { title: 'Fahrenheit 451', patron: 'T. Bloom', date: 'Apr 28', status: 'reserved' },
-          ]" :key="row.title"
+          <div
+            v-if="!loading && recentCirculation.length === 0"
+            class="border-b border-[var(--lib-border)] py-4 text-sm italic text-[var(--lib-ink-muted)] font-[var(--lib-font-ui)]"
+          >
+            No circulation records available.
+          </div>
+          <div v-for="row in recentCirculation" :key="`${row.title}-${row.patron}-${row.dueDate}`"
             class="flex items-center gap-4 border-b border-[var(--lib-border)] py-3">
             <div class="flex-1 min-w-0">
               <p class="truncate text-sm font-semibold text-[var(--lib-ink)] font-[var(--lib-font-display)]">
@@ -115,11 +263,11 @@ const stats = [
                 {{ row.patron }}
               </p>
             </div>
-            <p class="flex-shrink-0 text-xs text-[var(--lib-ink-faint)] font-[var(--lib-font-ui)]">Due {{ row.date }}</p>
+            <p class="flex-shrink-0 text-xs text-[var(--lib-ink-faint)] font-[var(--lib-font-ui)]">Due {{ row.dueDate }}</p>
             <span class="flex-shrink-0 rounded-sm px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.06em] font-[var(--lib-font-ui)]"
                   :class="row.status === 'overdue'
                     ? 'border border-[rgba(176,128,48,0.28)] bg-[var(--lib-gold-faint)] text-[var(--lib-gold)]'
-                    : row.status === 'reserved'
+                    : row.status === 'returned'
                     ? 'border border-[rgba(122,102,82,0.22)] bg-[var(--lib-surface-inset)] text-[var(--lib-ink-muted)]'
                     : 'border border-[rgba(45,90,61,0.22)] bg-[var(--lib-accent-soft)] text-[var(--lib-accent-warm)]'
                   ">
@@ -143,15 +291,10 @@ const stats = [
         </div>
 
         <div class="space-y-4">
-          <div v-for="snap in [
-            { label: 'Fiction',      count: '4,210', pct: 34 },
-            { label: 'Non-fiction',  count: '5,832', pct: 47 },
-            { label: 'Reference',    count: '1,640', pct: 13 },
-            { label: 'Periodicals',  count: '798',   pct: 6  },
-          ]" :key="snap.label" class="space-y-1">
+          <div v-for="snap in collectionSnapshot" :key="snap.label" class="space-y-1">
             <div class="flex items-center justify-between">
               <p class="text-xs italic text-[var(--lib-ink-muted)] font-[var(--lib-font-ui)]">{{ snap.label }}</p>
-              <p class="text-xs font-semibold text-[var(--lib-ink)] font-[var(--lib-font-display)]">{{ snap.count }}</p>
+              <p class="text-xs font-semibold text-[var(--lib-ink)] font-[var(--lib-font-display)]">{{ loading ? '...' : snap.count }}</p>
             </div>
             <div class="h-1.5 w-full overflow-hidden rounded-sm bg-[var(--lib-surface-inset)]">
               <div class="h-full transition-all duration-500" :style="`width: ${snap.pct}%; background: linear-gradient(90deg, var(--lib-accent), var(--lib-accent-warm));`"></div>

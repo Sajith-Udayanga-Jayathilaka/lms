@@ -9,6 +9,9 @@ import BooksList from '../pages/books/BooksList.vue'
 import BookForm from '../pages/books/BookForm.vue'
 import StudentsList from '../pages/students/StudentsList.vue'
 import StudentForm from '../pages/students/StudentForm.vue'
+import BookIssuing from '../pages/issues/BookIssuing.vue'
+import ReturnsPage from '../pages/issues/ReturnsPage.vue'
+import UserCreate from '../pages/admin/UserCreate.vue'
 import UserRoles from '../pages/admin/UserRoles.vue'
 import RolePermissions from '../pages/admin/RolePermissions.vue'
 
@@ -64,9 +67,27 @@ const routes = [
         meta: { permission: 'students.update' }
       },
       {
+        path: 'issues',
+        name: 'issues',
+        component: BookIssuing,
+        meta: { permission: 'issues.view' }
+      },
+      {
+        path: 'issues/returns',
+        name: 'issues-returns',
+        component: ReturnsPage,
+        meta: { permission: 'issues.view' }
+      },
+      {
         path: 'admin/users',
         name: 'admin-users',
         component: UserRoles,
+        meta: { permission: 'users.manage' }
+      },
+      {
+        path: 'admin/users/create',
+        name: 'admin-users-create',
+        component: UserCreate,
         meta: { permission: 'users.manage' }
       },
       {

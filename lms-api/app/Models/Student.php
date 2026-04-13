@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Student extends Model
 {
@@ -69,5 +70,10 @@ class Student extends Model
         $imageData = base64_encode(file_get_contents($filePath));
 
         return "data:image/jpeg;base64,{$imageData}";
+    }
+
+    public function issues(): HasMany
+    {
+        return $this->hasMany(BookIssue::class);
     }
 }

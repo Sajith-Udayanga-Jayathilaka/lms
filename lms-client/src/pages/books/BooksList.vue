@@ -1,13 +1,24 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { archiveBook, getBooks } from '../../api/books'
+import { useAuthStore } from '../../stores/authStore'
+import {
+  archiveBook,
+  downloadAllBookBarcodes,
+  downloadBookAllCopiesBarcodes,
+  downloadBookSelectedCopyBarcode,
+  getBooks,
+} from '../../api/books'
 import type { Book } from '../../types/book'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const books = ref<Book[]>([])
 const loading = ref(false)
 const archivingId = ref<number | null>(null)
+const printingAllBooks = ref(false)
+const printingBookId = ref<number | null>(null)
+const printingCopyId = ref<number | null>(null)
 const error = ref('')
 
 const loadBooks = async () => {
@@ -35,6 +46,68 @@ const archive = async (bookId: number) => {
     error.value = 'Unable to archive this book right now.'
   } finally {
     archivingId.value = null
+  }
+}
+
+const printAllBooks = async () => {
+  printingAllBooks.value = true
+  error.value = ''
+  try {
+    await downloadAllBookBarcodes()
+  } catch {
+    error.value = 'Unable to generate all books barcode PDF right now.'
+  } finally {
+    printingAllBooks.value = false
+  }
+}
+
+const printBookAllCopies = async (bookId: number) => {
+  printingBookId.value = bookId
+  error.value = ''
+  try {
+    await downloadBookAllCopiesBarcodes(bookId)
+  } catch {
+    error.value = 'Unable to generate this book barcode PDF right now.'
+  } finally {
+    printingBookId.value = null
+  }
+}
+
+const printBookSelectedCopy = async (book: Book) => {
+  const copies = book.copies ?? []
+  if (copies.length === 0) {
+    error.value = 'This book has no copies available for barcode printing.'
+    return
+  }
+
+  const optionsText = copies
+    .map((copy) => `${copy.id}: ${copy.barcode}`)
+    .join('\n')
+
+  const selectedCopyId = window.prompt(
+    `Select copy ID to print for "${book.title}"\n\nAvailable copies:\n${optionsText}`
+  )
+
+  if (!selectedCopyId) {
+    return
+  }
+
+  const parsedCopyId = Number.parseInt(selectedCopyId, 10)
+  const exists = copies.some((copy) => copy.id === parsedCopyId)
+  if (Number.isNaN(parsedCopyId) || !exists) {
+    error.value = 'Invalid copy selected. Please enter a valid copy ID from the list.'
+    return
+  }
+
+  printingCopyId.value = parsedCopyId
+  error.value = ''
+
+  try {
+    await downloadBookSelectedCopyBarcode(book.id, parsedCopyId)
+  } catch {
+    error.value = 'Unable to generate selected copy barcode PDF right now.'
+  } finally {
+    printingCopyId.value = null
   }
 }
 
@@ -83,6 +156,7 @@ onMounted(loadBooks)
         </div>
 
         <button
+          v-if="authStore.hasAnyPermission(['issues.view', 'issues.create', 'issues.return'])"
           type="button"
           class="self-start px-5 py-2.5 text-xs font-semibold text-white transition lg:self-auto"
           style="
@@ -100,6 +174,47 @@ onMounted(loadBooks)
           @click="router.push('/books/create')"
         >
           + Register Book
+        </button>
+
+        <button
+          type="button"
+          class="self-start px-5 py-2.5 text-xs font-semibold text-white transition lg:self-auto"
+          style="
+            font-family: var(--lib-font-ui);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            border-radius: 2px;
+            border: 1px solid var(--lib-accent);
+            background: var(--lib-accent);
+            box-shadow: var(--lib-shadow-sm);
+            cursor: pointer;
+          "
+          @mouseenter="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-accent-warm)'"
+          @mouseleave="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-accent)'"
+          @click="router.push('/issues')"
+        >
+          Issue Book
+        </button>
+
+        <button
+          type="button"
+          :disabled="printingAllBooks"
+          class="self-start px-5 py-2.5 text-xs font-semibold text-white transition lg:self-auto"
+          style="
+            font-family: var(--lib-font-ui);
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            border-radius: 2px;
+            border: 1px solid var(--lib-gold);
+            background: var(--lib-gold);
+            box-shadow: var(--lib-shadow-sm);
+            cursor: pointer;
+          "
+          @mouseenter="(e) => (e.currentTarget as HTMLElement).style.background = '#8f651e'"
+          @mouseleave="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-gold)'"
+          @click="printAllBooks"
+        >
+          {{ printingAllBooks ? 'Generating…' : 'Print All Barcodes' }}
         </button>
       </div>
     </div>
@@ -247,7 +362,7 @@ onMounted(loadBooks)
 
             <!-- Actions -->
             <td class="px-4 py-3.5 lg:px-5">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <!-- Edit -->
                 <button
                   type="button"
@@ -267,6 +382,48 @@ onMounted(loadBooks)
                   @click="editBook(book.id)"
                 >
                   Edit
+                </button>
+
+                <button
+                  type="button"
+                  :disabled="printingBookId === book.id"
+                  class="px-3 py-1.5 text-xs font-semibold transition"
+                  style="
+                    font-family: var(--lib-font-ui);
+                    letter-spacing: 0.06em;
+                    text-transform: uppercase;
+                    border-radius: 2px;
+                    border: 1px solid var(--lib-gold);
+                    background: rgba(176,128,48,0.08);
+                    color: #7f5a1d;
+                    cursor: pointer;
+                  "
+                  @mouseenter="(e) => { const el = e.currentTarget as HTMLElement; el.style.background = 'rgba(176,128,48,0.16)' }"
+                  @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.background = 'rgba(176,128,48,0.08)' }"
+                  @click="printBookAllCopies(book.id)"
+                >
+                  {{ printingBookId === book.id ? 'Generating…' : 'Print All Copies' }}
+                </button>
+
+                <button
+                  type="button"
+                  :disabled="printingCopyId !== null"
+                  class="px-3 py-1.5 text-xs font-semibold transition"
+                  style="
+                    font-family: var(--lib-font-ui);
+                    letter-spacing: 0.06em;
+                    text-transform: uppercase;
+                    border-radius: 2px;
+                    border: 1px solid var(--lib-border-strong);
+                    background: var(--lib-surface-inset);
+                    color: var(--lib-ink-mid);
+                    cursor: pointer;
+                  "
+                  @mouseenter="(e) => { const el = e.currentTarget as HTMLElement; el.style.background = 'var(--lib-accent-subtle)' }"
+                  @mouseleave="(e) => { const el = e.currentTarget as HTMLElement; el.style.background = 'var(--lib-surface-inset)' }"
+                  @click="printBookSelectedCopy(book)"
+                >
+                  {{ printingCopyId !== null ? 'Generating…' : 'Print Selected Copy' }}
                 </button>
 
                 <!-- Archive -->

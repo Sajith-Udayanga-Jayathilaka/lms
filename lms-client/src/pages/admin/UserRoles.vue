@@ -2,10 +2,11 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAssignableRoles, getManagedUsers, updateUserRole } from '../../api/users'
+import { useAuthStore } from '../../stores/authStore'
 import type { ManagedUser, Role } from '../../types/rbac'
-import BaseModal from '../../components/ui/BaseModal.vue'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const users = ref<ManagedUser[]>([])
 const roles = ref<Role[]>([])
 const loading = ref(false)
@@ -60,41 +61,173 @@ onMounted(loadData)
 </script>
 
 <template>
-  <BaseModal
-    title="User Role Management"
-    description="Assign a role to each user in your organization."
-    size="xl"
-    @close="router.push('/dashboard')"
-  >
-    <div v-if="loading" class="p-2 text-sm text-[color:var(--app-muted)]">Loading users...</div>
-    <div v-else-if="error" class="p-2 text-sm text-red-600 dark:text-red-300">{{ error }}</div>
-    <div v-else-if="users.length === 0" class="p-2 text-sm text-[color:var(--app-muted)]">No users found.</div>
+  <section class="space-y-6 p-4 sm:p-6 lg:p-8" style="font-family: var(--lib-font-body);">
+    <div
+      class="relative overflow-hidden p-5 lg:p-6"
+      style="
+        border-radius: 3px;
+        border: 1px solid var(--lib-border);
+        background: var(--lib-surface-raised);
+        box-shadow: var(--lib-shadow);
+      "
+    >
+      <div
+        class="absolute inset-x-0 top-0 h-0.5"
+        style="background: linear-gradient(90deg, transparent, var(--lib-gold), transparent);"
+      ></div>
 
-    <div v-else class="overflow-hidden rounded-[1.5rem] border border-[color:var(--app-border)] bg-[color:var(--app-surface-strong)]/70">
-      <table class="min-w-full divide-y divide-[color:var(--app-border)]">
-        <thead class="bg-black/5 dark:bg-white/5">
-          <tr>
-            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--app-muted)]">User</th>
-            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--app-muted)]">Email</th>
-            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--app-muted)]">Status</th>
-            <th class="px-6 py-3 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--app-muted)]">Role</th>
+      <p
+        class="text-xs font-semibold uppercase"
+        style="font-family: var(--lib-font-ui); letter-spacing: 0.22em; color: var(--lib-gold);"
+      >
+        ✦ Administration
+      </p>
+      <h1
+        class="mt-2 text-3xl sm:text-4xl"
+        style="font-family: var(--lib-font-display); font-weight: 700; color: var(--lib-ink); letter-spacing: -0.02em;"
+      >
+        User Roles
+      </h1>
+      <p
+        class="mt-1.5 max-w-xl text-sm leading-relaxed"
+        style="font-family: var(--lib-font-ui); font-style: italic; color: var(--lib-ink-muted);"
+      >
+        Assign and maintain role access for staff members.
+      </p>
+
+      <button
+        v-if="authStore.user?.roles?.includes('admin')"
+        type="button"
+        class="mt-4 px-5 py-2.5 text-xs font-semibold text-white transition"
+        style="
+          font-family: var(--lib-font-ui);
+          letter-spacing: 0.08em;
+          text-transform: uppercase;
+          border-radius: 2px;
+          border: 1px solid var(--lib-accent);
+          background: var(--lib-accent);
+          box-shadow: var(--lib-shadow-sm);
+          cursor: pointer;
+        "
+        @mouseenter="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-accent-warm)'"
+        @mouseleave="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-accent)'"
+        @click="router.push('/admin/users/create')"
+      >
+        + Add System User
+      </button>
+    </div>
+
+    <p
+      v-if="error"
+      class="px-4 py-3 text-sm"
+      style="
+        font-family: var(--lib-font-ui);
+        border-radius: 2px;
+        border: 1px solid rgba(192,57,43,0.28);
+        background: rgba(192,57,43,0.06);
+        color: #c0392b;
+      "
+    >
+      ✗ {{ error }}
+    </p>
+
+    <div
+      class="overflow-hidden"
+      style="
+        border-radius: 3px;
+        border: 1px solid var(--lib-border);
+        background: var(--lib-surface-raised);
+        box-shadow: var(--lib-shadow);
+      "
+    >
+      <div
+        v-if="loading"
+        class="p-6 text-sm italic"
+        style="font-family: var(--lib-font-ui); color: var(--lib-ink-muted);"
+      >
+        Loading users and role assignments...
+      </div>
+
+      <div
+        v-else-if="users.length === 0"
+        class="p-6 text-sm italic"
+        style="font-family: var(--lib-font-ui); color: var(--lib-ink-muted);"
+      >
+        No users found in the system.
+      </div>
+
+      <table v-else class="min-w-full border-collapse">
+        <thead>
+          <tr style="border-bottom: 1px solid var(--lib-rule); background: rgba(176,128,48,0.04);">
+            <th
+              v-for="col in ['User', 'Email', 'Status', 'Role']"
+              :key="col"
+              class="px-4 py-3 text-left lg:px-5"
+              style="
+                font-family: var(--lib-font-ui);
+                font-size: 0.72rem;
+                font-weight: 600;
+                letter-spacing: 0.14em;
+                text-transform: uppercase;
+                color: var(--lib-ink-muted);
+              "
+            >
+              {{ col }}
+            </th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-[color:var(--app-border)] bg-transparent">
-          <tr v-for="user in users" :key="user.id" class="transition hover:bg-black/5 dark:hover:bg-white/5">
-            <td class="px-6 py-4 text-sm font-semibold text-[color:var(--app-text)]">{{ user.name }}</td>
-            <td class="px-6 py-4 text-sm text-[color:var(--app-muted)]">{{ user.email }}</td>
-            <td class="px-6 py-4 text-sm">
+        <tbody>
+          <tr
+            v-for="user in users"
+            :key="user.id"
+            class="transition-colors"
+            style="border-bottom: 1px solid var(--lib-border);"
+            @mouseenter="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-accent-subtle)'"
+            @mouseleave="(e) => (e.currentTarget as HTMLElement).style.background = 'transparent'"
+          >
+            <td
+              class="px-4 py-3.5 text-sm lg:px-5"
+              style="font-family: var(--lib-font-display); font-weight: 600; color: var(--lib-ink);"
+            >
+              {{ user.name }}
+            </td>
+
+            <td
+              class="px-4 py-3.5 text-sm lg:px-5"
+              style="font-family: var(--lib-font-ui); color: var(--lib-ink-muted);"
+            >
+              {{ user.email }}
+            </td>
+
+            <td class="px-4 py-3.5 text-sm lg:px-5">
               <span
-                class="rounded-full px-2.5 py-1 text-xs font-semibold"
-                :class="user.is_active ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-slate-500/10 text-slate-600 dark:text-slate-300'"
+                class="inline-flex items-center px-2.5 py-0.5 text-xs font-semibold"
+                style="
+                  font-family: var(--lib-font-ui);
+                  letter-spacing: 0.08em;
+                  text-transform: uppercase;
+                  border-radius: 2px;
+                "
+                :style="user.is_active
+                  ? 'border: 1px solid rgba(45,90,61,0.22); background: var(--lib-accent-soft); color: var(--lib-accent-warm);'
+                  : 'border: 1px solid var(--lib-border-strong); background: var(--lib-surface-inset); color: var(--lib-ink-muted);'
+                "
               >
                 {{ user.is_active ? 'Active' : 'Inactive' }}
               </span>
             </td>
-            <td class="px-6 py-4 text-sm text-[color:var(--app-muted)]">
+
+            <td class="px-4 py-3.5 text-sm lg:px-5">
               <select
-                class="w-52 rounded-2xl border border-[color:var(--app-border)] bg-[color:var(--app-surface-strong)]/80 px-3 py-2 text-sm text-[color:var(--app-text)] outline-none transition focus:border-[color:var(--app-accent)] focus:ring-4 focus:ring-teal-500/15 dark:bg-slate-950/40"
+                class="w-52 px-3 py-2 text-sm transition"
+                style="
+                  font-family: var(--lib-font-ui);
+                  border-radius: 2px;
+                  border: 1px solid var(--lib-border-strong);
+                  background: var(--lib-surface-inset);
+                  color: var(--lib-ink);
+                  outline: none;
+                "
                 :disabled="updatingUserId === user.id"
                 :value="user.roles[0]?.id || ''"
                 @change="onRoleChange(user.id, $event)"
@@ -107,5 +240,5 @@ onMounted(loadData)
         </tbody>
       </table>
     </div>
-  </BaseModal>
+  </section>
 </template>

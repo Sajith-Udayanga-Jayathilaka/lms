@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Student;
+use App\Support\DashboardState;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ class StudentController extends Controller
         unset($data['photo']);
 
         $student = Student::query()->create($data);
+        DashboardState::touch();
 
         return response()->json([
             'data' => $student,
@@ -87,6 +89,7 @@ class StudentController extends Controller
         unset($data['photo']);
 
         $student->update($data);
+        DashboardState::touch();
 
         return response()->json([
             'data' => $student->refresh(),
@@ -99,6 +102,8 @@ class StudentController extends Controller
             'is_active' => false,
             'is_deleted' => true,
         ]);
+
+        DashboardState::touch();
 
         return response()->json([
             'data' => [

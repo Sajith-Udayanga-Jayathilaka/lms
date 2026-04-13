@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { getPermissions, getRoles, syncRolePermissions } from '../../api/roles'
 import type { Permission, RoleWithPermissions } from '../../types/rbac'
-import BaseModal from '../../components/ui/BaseModal.vue'
 
-const router = useRouter()
 const roles = ref<RoleWithPermissions[]>([])
 const permissions = ref<Permission[]>([])
 const selectedRoleId = ref<number | null>(null)
@@ -95,18 +92,90 @@ onMounted(loadData)
 </script>
 
 <template>
-  <BaseModal
-    title="Role Permissions"
-    description="Configure what each role can access in the system."
-    size="xl"
-    @close="router.push('/dashboard')"
-  >
-    <div v-if="loading" class="text-sm text-[color:var(--app-muted)]">Loading roles and permissions...</div>
-      <div v-else>
-        <div class="mb-5">
-          <label class="mb-1.5 block text-sm font-semibold text-[color:var(--app-text)]">Select role</label>
+  <section class="space-y-6 p-4 sm:p-6 lg:p-8" style="font-family: var(--lib-font-body);">
+    <div
+      class="relative overflow-hidden p-5 lg:p-6"
+      style="
+        border-radius: 3px;
+        border: 1px solid var(--lib-border);
+        background: var(--lib-surface-raised);
+        box-shadow: var(--lib-shadow);
+      "
+    >
+      <div
+        class="absolute inset-x-0 top-0 h-0.5"
+        style="background: linear-gradient(90deg, transparent, var(--lib-gold), transparent);"
+      ></div>
+
+      <p
+        class="text-xs font-semibold uppercase"
+        style="font-family: var(--lib-font-ui); letter-spacing: 0.22em; color: var(--lib-gold);"
+      >
+        ✦ Administration
+      </p>
+      <h1
+        class="mt-2 text-3xl sm:text-4xl"
+        style="font-family: var(--lib-font-display); font-weight: 700; color: var(--lib-ink); letter-spacing: -0.02em;"
+      >
+        Role Permissions
+      </h1>
+      <p
+        class="mt-1.5 max-w-xl text-sm leading-relaxed"
+        style="font-family: var(--lib-font-ui); font-style: italic; color: var(--lib-ink-muted);"
+      >
+        Configure what each role can access across the library system.
+      </p>
+    </div>
+
+    <p
+      v-if="error"
+      class="px-4 py-3 text-sm"
+      style="
+        font-family: var(--lib-font-ui);
+        border-radius: 2px;
+        border: 1px solid rgba(192,57,43,0.28);
+        background: rgba(192,57,43,0.06);
+        color: #c0392b;
+      "
+    >
+      ✗ {{ error }}
+    </p>
+
+    <div
+      class="overflow-hidden"
+      style="
+        border-radius: 3px;
+        border: 1px solid var(--lib-border);
+        background: var(--lib-surface-raised);
+        box-shadow: var(--lib-shadow);
+      "
+    >
+      <div
+        v-if="loading"
+        class="p-6 text-sm italic"
+        style="font-family: var(--lib-font-ui); color: var(--lib-ink-muted);"
+      >
+        Loading roles and permissions...
+      </div>
+
+      <div v-else class="p-4 sm:p-6">
+        <div class="mb-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <label
+            class="text-sm font-semibold"
+            style="font-family: var(--lib-font-ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--lib-ink-muted);"
+          >
+            Select Role
+          </label>
           <select
-            class="w-full max-w-xs rounded-2xl border border-[color:var(--app-border)] bg-[color:var(--app-surface-strong)]/80 px-3 py-2 text-sm text-[color:var(--app-text)] outline-none transition focus:border-[color:var(--app-accent)] focus:ring-4 focus:ring-teal-500/15 dark:bg-slate-950/40"
+            class="w-full max-w-xs px-3 py-2 text-sm transition"
+            style="
+              font-family: var(--lib-font-ui);
+              border-radius: 2px;
+              border: 1px solid var(--lib-border-strong);
+              background: var(--lib-surface-inset);
+              color: var(--lib-ink);
+              outline: none;
+            "
             :value="selectedRoleId || ''"
             @change="onRoleSelect($event)"
           >
@@ -114,38 +183,82 @@ onMounted(loadData)
           </select>
         </div>
 
+        <div class="mb-4 h-px" style="background: var(--lib-rule);"></div>
+
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label
             v-for="permission in permissions"
             :key="permission.id"
-            class="flex items-start gap-3 rounded-2xl border border-[color:var(--app-border)] bg-[color:var(--app-surface-strong)]/70 p-4 transition hover:border-[color:var(--app-accent)] dark:bg-slate-950/35"
+            class="flex items-start gap-3 p-4 transition"
+            style="
+              border-radius: 2px;
+              border: 1px solid var(--lib-border);
+              background: var(--lib-surface-inset);
+            "
+            @mouseenter="(e) => (e.currentTarget as HTMLElement).style.borderColor = 'var(--lib-accent)'"
+            @mouseleave="(e) => (e.currentTarget as HTMLElement).style.borderColor = 'var(--lib-border)'"
           >
             <input
               v-model="selectedPermissionIds"
               type="checkbox"
               :value="permission.id"
-              class="mt-0.5 h-4 w-4 rounded border-[color:var(--app-border)] text-[color:var(--app-accent)] focus:ring-[color:var(--app-accent)]"
+              class="mt-0.5 h-4 w-4"
+              style="accent-color: var(--lib-accent);"
             />
             <div>
-              <p class="text-sm font-semibold text-[color:var(--app-text)]">{{ permission.label }}</p>
-              <p class="text-xs text-[color:var(--app-muted)]">{{ permission.name }}</p>
+              <p
+                class="text-sm"
+                style="font-family: var(--lib-font-display); font-weight: 600; color: var(--lib-ink);"
+              >
+                {{ permission.label }}
+              </p>
+              <p
+                class="text-xs"
+                style="font-family: var(--lib-font-ui); color: var(--lib-ink-muted);"
+              >
+                {{ permission.name }}
+              </p>
             </div>
           </label>
         </div>
 
-        <p v-if="error" class="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-300">{{ error }}</p>
-        <p v-if="success" class="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/40 dark:bg-emerald-950/30 dark:text-emerald-300">{{ success }}</p>
+        <p
+          v-if="success"
+          class="mt-4 px-4 py-3 text-sm"
+          style="
+            font-family: var(--lib-font-ui);
+            border-radius: 2px;
+            border: 1px solid rgba(45,90,61,0.26);
+            background: rgba(45,90,61,0.08);
+            color: var(--lib-accent-warm);
+          "
+        >
+          ✓ {{ success }}
+        </p>
 
         <div class="mt-6 flex justify-end">
           <button
             type="button"
-            class="rounded-2xl bg-[color:var(--app-accent)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[color:var(--app-accent-strong)] disabled:cursor-not-allowed disabled:opacity-60"
+            class="px-5 py-2.5 text-xs font-semibold text-white transition"
+            style="
+              font-family: var(--lib-font-ui);
+              letter-spacing: 0.08em;
+              text-transform: uppercase;
+              border-radius: 2px;
+              border: 1px solid var(--lib-accent);
+              background: var(--lib-accent);
+              box-shadow: var(--lib-shadow-sm);
+              cursor: pointer;
+            "
             :disabled="saving"
+            @mouseenter="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-accent-warm)'"
+            @mouseleave="(e) => (e.currentTarget as HTMLElement).style.background = 'var(--lib-accent)'"
             @click="savePermissions"
           >
             {{ saving ? 'Saving...' : 'Save Permissions' }}
           </button>
         </div>
       </div>
-  </BaseModal>
+    </div>
+  </section>
 </template>
